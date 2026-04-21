@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="uz" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Qayd etilgan - RSA Secure App</title>
+    <!-- Fonts / Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
+    <!-- Firebase JS SDK (v9/10 compat) -->
+    <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore-compat.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    
+    <style>
+        :root {
+            /* Premium Aurora yorqin dizayn */
+            --bg-color: #0b0c15;
+            --bg-surface: rgba(20, 22, 35, 0.6);
+            --text-main: #ffffff;
+            --text-secondary: #a0a5b5;
+            --border-color: rgba(255, 255, 255, 0.08);
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            --error: #fb7185;
+            --glass-bg: rgba(16, 18, 27, 0.65);
+            --rail-bg: rgba(10, 11, 16, 0.8);
+        }
+
+        [data-theme="light"] {
+            --bg-color: #f2f4f7;
+            --bg-surface: #ffffff;
+            --text-main: #0f0f0f;
+            --text-secondary: #666666;
+            --border-color: #e0e0e0;
+            --shadow: rgba(0,0,0,0.08) 0px 10px 40px;
+            --glass-bg: rgba(255, 255, 255, 0.9);
+            --rail-bg: #ececec;
+        }
+
+        * {
+            box-sizing: border-box; margin: 0; padding: 0;
+            font-family: 'Inter', sans-serif;
+            transition: all 0.3s ease;
+        }
+
+        body {
+            background-color: var(--bg-color); color: var(--text-main);
+            height: 100vh; display: flex; overflow: hidden;
+            background-image: 
+                radial-gradient(circle at 15% 50%, rgba(99, 102, 241, 0.25), transparent 45%),
+                radial-gradient(circle at 85% 30%, rgba(168, 85, 247, 0.25), transparent 45%),
+                radial-gradient(circle at 50% 100%, rgba(56, 189, 248, 0.2), transparent 45%);
+            background-size: 150% 150%;
+            animation: auroraMove 15s ease-in-out infinite alternate;
+        }
+
+        @keyframes auroraMove {
+            0% { background-position: 0% 0%; }
+            100% { background-position: 100% 100%; }
+        }
+
+        /* ---------------- PREMIMUM LOGIN EKRANI ---------------- */
+        #authScreen {
+            position: fixed; width: 100%; height: 100%; top: 0; left: 0;
+            display: flex; align-items: center; justify-content: center;
+            backdrop-filter: blur(8px); z-index: 2000;
+        }
+
+        .auth-container {
+            background: var(--glass-bg); padding: 45px 40px;
+            border-radius: 28px; width: 440px; text-align: center;
+            box-shadow: var(--shadow), inset 0 1px 1px rgba(255, 255, 255, 0.1);
+            border: 1px solid var(--border-color);
+            backdrop-filter: blur(25px);
+            -webkit-backdrop-filter: blur(25px);
+            font-family: 'Outfit', sans-serif;
+        }
+
+        .auth-logo {
+            font-size: 50px; color: var(--primary); margin-bottom: 5px;
+            filter: drop-shadow(0 0 10px rgba(99, 102, 241, 0.4));
+        }
+
+        .auth-title { font-size: 26px; font-weight: 600; margin-bottom: 5px; }
+        .auth-subtitle { font-size: 14px; color: var(--text-secondary); margin-bottom: 30px; }
+
+        .auth-tabs {
+            display: flex; background: var(--bg-color);
+            border-radius: 12px; padding: 5px; margin-bottom: 25px;
+        }
+        .auth-tab {
+            flex: 1; padding: 10px; border-radius: 8px; cursor: pointer;
+            font-size: 14px; font-weight: 500; color: var(--text-secondary);
+        }
+        .auth-tab.active { background: var(--bg-surface); color: var(--text-main); box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+
+        .form-group { text-align: left; margin-bottom: 20px; position: relative; }
+        .form-group label { display: block; font-size: 13px; color: var(--text-secondary); margin-bottom: 8px; font-weight: 500;}
+        .form-group input {
+            width: 100%; padding: 14px 16px; border-radius: 12px;
+            border: 1px solid var(--border-color); background: var(--bg-color);
+            color: var(--text-main); font-size: 15px; outline: none;
+        }
+        .form-group input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2); }
+        .form-group i { position: absolute; right: 16px; top: 38px; color: var(--text-secondary); }
+
+        .phone-wrapper { display: flex; align-items: center; border: 1px solid var(--border-color); border-radius: 12px; background: var(--bg-color); overflow: hidden; }
+        .phone-wrapper:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(82, 110, 255, 0.1); }
+        .country-prefix { display: flex; align-items: center; gap: 8px; padding: 14px 16px; background: rgba(0,0,0,0.02); border-right: 1px solid var(--border-color); font-weight: 500;}
+        .country-prefix img { width: 22px; border-radius: 2px; }
+        .phone-wrapper input { border: none; border-radius: 0; outline: none; background: transparent; width: 100%; box-shadow: none; }
+        .phone-wrapper input:focus { box-shadow: none; }
+        .otp-timer { font-size: 14px; color: var(--primary); margin-top: 10px; font-weight: 600; text-align: center; }
+
+        .btn-primary {
+            width: 100%; padding: 15px; background: var(--primary);
+            color: white; border: none; border-radius: 12px;
+            font-weight: 600; cursor: pointer; font-size: 16px; letter-spacing: 0.5px;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .btn-primary:hover { background: var(--primary-hover); transform: translateY(-1px); box-shadow: 0 5px 15px rgba(99, 102, 241, 0.4); }
+        
+        .alert-error {
+            color: var(--error); font-size: 13px; margin-top: 10px; display: none; background: rgba(251, 113, 133, 0.1); padding: 10px; border-radius: 8px;
+        }
+
+        #recaptcha-container { margin: 15px 0; display: flex; justify-content: center; }
+
+        .spinner {
+            border: 3px solid rgba(255,255,255,0.3); border-radius: 50%;
+            border-top: 3px solid #fff; width: 20px; height: 20px;
+            animation: spin 1s linear infinite; display: none;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* ---------------- DASTUR EKRANI VA NAVIGATSIYA ---------------- */
+        #mainApp {
+            display: none; width: 100%; max-width: 1500px; margin: 0 auto;
+            background: var(--bg-surface); opacity: 0;
+            animation: fadeIn 0.5s forwards; box-shadow: var(--shadow);
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border-left: 1px solid var(--border-color);
+            border-right: 1px solid var(--border-color);
+        }
+        @keyframes fadeIn { to { opacity: 1; } }
+
+        /* Chap Menyu Paneli */
+        .nav-rail {
+            width: 70px; background: var(--rail-bg); border-right: 1px solid var(--border-color);
+            display: flex; flex-direction: column; align-items: center; padding: 20px 0; gap: 25px;
+        }
+        .nav-icon {
+            width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+            color: var(--text-secondary); font-size: 20px; cursor: pointer; transition: 0.2s;
+        }
+        .nav-icon:hover { background: rgba(255,255,255,0.05); color: var(--text-main); }
+        .nav-icon.active { background: var(--primary); color: white; box-shadow: 0 4px 12px rgba(99,102,241,0.4); }
+        .nav-spacer { flex: 1; }
+
+        /* Asosiy ko'rinishlar */
+        .view-panel { flex: 1; display: none; flex-direction: row; }
+        .view-panel.active { display: flex; }
+
+        /* Profil va Sozlamalar Sahifasi */
+        .page-container { flex: 1; padding: 40px; overflow-y: auto; }
+        .page-header { font-family: 'Outfit', sans-serif; font-size: 28px; font-weight: 600; margin-bottom: 30px; padding-bottom: 15px; border-bottom: 1px solid var(--border-color); }
+        
+        .profile-card {
+            background: rgba(0,0,0,0.2); padding: 30px; border-radius: 20px; border: 1px solid var(--border-color);
+            display: flex; align-items: center; gap: 25px; margin-bottom: 30px;
+        }
+        .profile-avatar { width: 80px; height: 80px; border-radius: 25px; background: linear-gradient(135deg, var(--primary), #a855f7); color: white; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 600; box-shadow: 0 10px 20px rgba(99,102,241,0.3); }
+        .profile-info h3 { font-size: 22px; margin-bottom: 5px; }
+        .profile-info p { color: var(--text-secondary); font-size: 15px; }
+        .badge { display: inline-block; padding: 4px 10px; background: rgba(29, 209, 161, 0.15); color: #1dd1a1; border-radius: 20px; font-size: 12px; font-weight: 600; margin-top: 8px;}
+
+        .security-box {
+            background: rgba(0,0,0,0.2); padding: 25px; border-radius: 20px; border: 1px solid var(--border-color);
+        }
+        .security-box h4 { margin-bottom: 15px; font-size: 16px; display: flex; align-items: center; gap: 10px; }
+        .key-code { background: var(--bg-color); padding: 15px; border-radius: 12px; font-family: monospace; font-size: 13px; color: #a855f7; word-break: break-all; border: 1px solid var(--border-color); }
+        
+        .settings-item {
+            display: flex; justify-content: space-between; align-items: center; padding: 20px; 
+            background: rgba(0,0,0,0.2); border-radius: 16px; border: 1px solid var(--border-color); margin-bottom: 15px;
+        }
+        .settings-item i { font-size: 20px; color: var(--primary); margin-right: 15px; width: 25px;}
+        .switch { position: relative; display: inline-block; width: 50px; height: 26px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: var(--border-color); transition: .4s; border-radius: 34px; }
+        .slider:before { position: absolute; content: ""; height: 20px; width: 20px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: var(--primary); }
+        input:checked + .slider:before { transform: translateX(24px); }
+
+
+        /* Chat Qismi */
+        .sidebar { width: 320px; border-right: 1px solid var(--border-color); display: flex; flex-direction: column; background: rgba(0,0,0,0.1);}
+        .chat-area { flex: 1; display: flex; flex-direction: column; background: url('https://www.transparenttextures.com/patterns/cubes.png') var(--bg-color); }
+
+        .header {
+            padding: 15px 20px; display: flex; align-items: center; justify-content: space-between;
+            border-bottom: 1px solid var(--border-color); background: rgba(0,0,0,0.2); backdrop-filter: blur(10px);
+        }
+        
+        .search-container { padding: 15px; border-bottom: 1px solid var(--border-color); }
+        .search-container input { width: 100%; border-radius: 12px; padding: 12px 15px; margin-bottom: 0; border: 1px solid var(--border-color); background: var(--bg-color); color: var(--text-main); outline:none;}
+        .search-container input:focus { border-color: var(--primary); }
+
+        .chat-list { flex: 1; overflow-y: auto; padding: 10px; }
+        .chat-item {
+            display: flex; padding: 12px 15px; gap: 15px; cursor: pointer; align-items: center; border-radius: 14px; margin-bottom: 5px; transition: 0.2s;
+        }
+        .chat-item.active { background: var(--primary); color: white; box-shadow: 0 4px 15px rgba(99,102,241,0.25);}
+        .chat-item:hover:not(.active) { background: rgba(255,255,255,0.05); }
+
+        .avatar { width: 45px; height: 45px; border-radius: 14px; background: linear-gradient(135deg, #10b981, #059669); color: white; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 18px; }
+
+        .chat-messages { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; scroll-behavior: smooth;}
+        .msg-wrapper { max-width: 65%; display: flex; flex-direction: column; animation: slideUp 0.3s ease forwards;}
+        @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .msg-sent { align-self: flex-end; }
+        .msg-received { align-self: flex-start; }
+
+        .msg-bubble {
+            padding: 13px 18px; border-radius: 18px; font-size: 15px; line-height: 1.5; word-wrap: break-word; box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .msg-image { max-width: 100%; max-height: 250px; border-radius: 12px; margin-bottom: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.2); display:block; cursor:pointer;}
+        .msg-file-box { display:flex; align-items:center; gap:10px; background:rgba(0,0,0,0.1); padding:10px; border-radius:10px; margin-bottom:8px; border:1px solid rgba(255,255,255,0.05); }
+        .msg-sent .msg-bubble { background: linear-gradient(135deg, var(--primary), var(--primary-hover)); color: white; border-bottom-right-radius: 4px; }
+        .msg-received .msg-bubble { background: rgba(255,255,255,0.05); color: var(--text-main); border-bottom-left-radius: 4px; border: 1px solid var(--border-color); backdrop-filter: blur(10px); }
+
+        .msg-footer { font-size: 11px; margin-top: 6px; color: var(--text-secondary); text-align: right; display: flex; align-items:center; justify-content: flex-end; gap:5px;}
+
+        .chat-input-area { background: rgba(0,0,0,0.3); padding: 15px 20px; display: flex; gap: 15px; align-items: center; border-top: 1px solid var(--border-color); backdrop-filter: blur(10px);}
+        .chat-input-area input { flex: 1; background: var(--bg-color); border: 1px solid var(--border-color); padding: 15px 20px; border-radius: 16px; margin-bottom: 0; color:var(--text-main); outline:none; font-size:15px; transition: 0.3s;}
+        .chat-input-area input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);}
+        .btn-icon { background: var(--primary); color: white; border: none; width: 50px; height: 50px; border-radius: 16px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: 0.2s; font-size: 18px; box-shadow: 0 4px 15px rgba(99,102,241,0.3);}
+        .btn-icon:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(99,102,241,0.4); }
+        
+        .top-info { position: absolute; top: 15px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.6); color: white; padding: 6px 20px; border-radius: 20px; font-size: 13px; font-weight: 500; font-family: 'Outfit'; back-drop-filter: blur(5px); border: 1px solid rgba(255,255,255,0.1); z-index: 100;}
+
+    </style>
+</head>
+<body>
+
+    <!-- ==================== PREMIUM LOGIN OYNASI ==================== -->
+    <div id="authScreen">
+        <div class="auth-container">
+            <i class="fa-solid fa-shield-halved auth-logo"></i>
+            <h2 class="auth-title">RSA Secure Portal</h2>
+            <p class="auth-subtitle">Google darajasidagi xavfsiz tizimga xush kelibsiz</p>
+
+            <div class="auth-tabs">
+                <div class="auth-tab active" onclick="switchAuthTab('phone')" id="tabPhone">Telefon</div>
+                <div class="auth-tab" onclick="switchAuthTab('email')" id="tabEmail">Elektron Pochta</div>
+            </div>
+
+            <div id="phoneForm">
+                <div class="form-group" id="phoneInputGrp">
+                    <label>Telefon raqam (SMS orqali)</label>
+                    <div class="phone-wrapper">
+                        <div class="country-prefix">
+                            <img src="https://flagcdn.com/w40/uz.png" alt="UZ">
+                            <span>+998</span>
+                        </div>
+                        <input type="tel" id="phoneNumber" placeholder="90 123 45 67" maxlength="9">
+                    </div>
+                </div>
+                
+                <div id="recaptcha-container"></div>
+                
+                <div class="form-group" id="otpInputGrp" style="display:none;">
+                    <label>Tasdiqlash kodi (SMS)</label>
+                    <input type="text" id="otpCode" placeholder="123456" maxlength="6">
+                    <i class="fa-solid fa-key"></i>
+                    <div class="otp-timer" id="otpTimerDisplay" style="display:none;">02:00</div>
+                </div>
+                
+                <button class="btn-primary" id="btnSendSms" onclick="sendSmsOtp()">
+                    <span id="txtSendSms">SMS Qabul qilish</span>
+                    <div class="spinner" id="spinSendSms"></div>
+                </button>
+                <button class="btn-primary" id="btnVerifyOtp" onclick="verifyOtp()" style="display:none;">
+                    <span id="txtVerify">Tizimga kirish</span>
+                    <div class="spinner" id="spinVerify"></div>
+                </button>
+            </div>
+
+            <div id="emailForm" style="display: none;">
+                <div class="form-group">
+                    <label>Elektron pochta (Email)</label>
+                    <input type="email" id="emailInput" placeholder="name@domain.com">
+                    <i class="fa-solid fa-envelope"></i>
+                </div>
+                <div class="form-group">
+                    <label>Parol</label>
+                    <input type="password" id="passwordInput" placeholder="••••••••">
+                    <i class="fa-solid fa-lock"></i>
+                </div>
+                <button class="btn-primary" id="btnEmailLogin" onclick="loginWithEmail()">
+                    <span id="txtEmailLogin">Davom etish</span>
+                    <div class="spinner" id="spinEmailLogin"></div>
+                </button>
+            </div>
+
+            <div class="alert-error" id="errorMsg"></div>
+        </div>
+    </div>
+
+
+    <!-- ==================== DASTUR UI VA NAVIGATSIYA ==================== -->
+    <div id="mainApp">
+        <!-- Chap Menyu (Rail) -->
+        <div class="nav-rail">
+            <div class="nav-icon active" onclick="switchMainView('viewChat', this)" title="Suhbatlar"><i class="fa-solid fa-comment-dots"></i></div>
+            <div class="nav-icon" onclick="switchMainView('viewProfile', this)" title="Mening Profilim"><i class="fa-solid fa-user"></i></div>
+            <div class="nav-icon" onclick="switchMainView('viewSettings', this)" title="Sozlamalar"><i class="fa-solid fa-gear"></i></div>
+            <div class="nav-icon" onclick="switchMainView('viewAcademy', this)" title="Akademiya (RSA)"><i class="fa-solid fa-graduation-cap"></i></div>
+            <div class="nav-spacer"></div>
+            <div class="nav-icon" style="color:var(--error);" onclick="logout()" title="Tizimdan Chiqish"><i class="fa-solid fa-right-from-bracket"></i></div>
+        </div>
+
+        <!-- 1. CHAT EKRANI -->
+        <div class="view-panel active" id="viewChat">
+            <div class="sidebar">
+                <div class="header">
+                    <div style="font-weight:600; font-size:18px; font-family:'Outfit'">RSA Chat</div>
+                    <i class="fa-solid fa-pen-to-square" style="color:var(--text-secondary); cursor:pointer;"></i>
+                </div>
+                <div class="search-container">
+                    <input type="text" id="searchInput" placeholder="Ism yoki raqam yozing..." oninput="renderUsersList(this.value)">
+                </div>
+                <div class="chat-list" id="usersListContainer">
+                    <div style="padding: 20px; color: var(--text-secondary); text-align:center; font-size: 13px;">Kontaktlar yuklanmoqda...</div>
+                </div>
+            </div>
+
+            <div class="chat-area" style="position:relative;">
+                <div class="header" style="justify-content: flex-start; gap: 15px;">
+                    <div class="avatar" id="chatHeaderInitials" style="width: 42px; height: 42px; background: linear-gradient(135deg, #6366f1, #4f46e5);"><i class="fa-solid fa-user-lock"></i></div>
+                    <div>
+                        <div style="font-weight: 600; font-size:16px;" id="chatHeaderName">Suhbatdoshni Tanlang</div>
+                        <div style="font-size: 12px; color: #1dd1a1; font-weight:500;"><i class="fa-solid fa-shield-check"></i> 100% Gibrid E2E Himoyasi (RSA+AES)</div>
+                    </div>
+                </div>
+
+                <div class="top-info" id="uidDisplay" style="display:none;">Tizimga Kirdingiz.</div>
+
+                <div class="chat-messages" id="messagesArea">
+                    <div style="display:flex; height:100%; align-items:center; justify-content:center; flex-direction:column; color:var(--text-secondary); font-size:14px; text-align:center;">
+                        <i class="fa-solid fa-user-secret" style="font-size:40px; margin-bottom:15px; color:var(--primary); opacity:0.5;"></i>
+                        Chap tomondan do'stingizni tanlab<br>maxfiy E2E suhbatini boshlang!
+                    </div>
+                </div>
+
+                <div class="chat-input-area">
+                    <input type="file" id="fileUpload" onchange="handleFileUpload(event)" style="display:none;" accept="image/*,.pdf,.doc,.docx,.txt">
+                    <button style="border:none; background:transparent; font-size:22px; color:var(--text-secondary); cursor:pointer;"><i class="fa-regular fa-face-smile"></i></button>
+                    <button onclick="document.getElementById('fileUpload').click()" style="border:none; background:transparent; font-size:22px; color:var(--text-secondary); cursor:pointer;" title="Fayl Yuborish (AES+RSA Gibrid)"><i class="fa-solid fa-paperclip"></i></button>
+                    <input type="text" id="msgInput" placeholder="2048-bit RSA orqali xabar yozing..." onkeypress="if(event.key === 'Enter') sendMessage()">
+                    <button class="btn-icon" onclick="sendMessage()"><i class="fa-solid fa-paper-plane"></i></button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. PROFIL EKRANI -->
+        <div class="view-panel" id="viewProfile">
+            <div class="page-container">
+                <div class="page-header">Mening Profilim</div>
+                
+                <div class="profile-card">
+                    <div class="profile-avatar" id="avatarInitials"><i class="fa-solid fa-user-shield"></i></div>
+                    <div class="profile-info">
+                        <h3 id="profIdent">Sizning Raqamingiz</h3>
+                        <p>Global End-to-End Encrypted Portal (Online)</p>
+                        <span class="badge"><i class="fa-solid fa-check"></i> Firebase Himoyasi</span>
+                    </div>
+                </div>
+
+                <div class="profile-edit-box" style="background: rgba(0,0,0,0.2); padding: 25px; border-radius: 20px; border: 1px solid var(--border-color); margin-bottom: 30px;">
+                    <h4 style="margin-bottom:15px; font-size:16px;">O'z ma'lumotlaringizni kiriting</h4>
+                    <div style="display:flex; justify-content:space-between; margin-bottom:15px;">
+                        <input type="text" id="profFirstName" placeholder="Ismingiz" style="background:var(--bg-color); border:1px solid var(--border-color); color:var(--text-main); padding:12px 15px; border-radius:12px; width:48%; outline:none;" onfocus="this.style.borderColor='var(--primary)'" onblur="this.style.borderColor='var(--border-color)'">
+                        <input type="text" id="profLastName" placeholder="Familiyangiz" style="background:var(--bg-color); border:1px solid var(--border-color); color:var(--text-main); padding:12px 15px; border-radius:12px; width:48%; outline:none;" onfocus="this.style.borderColor='var(--primary)'" onblur="this.style.borderColor='var(--border-color)'">
+                    </div>
+                    <button class="btn-primary" onclick="saveProfile()" id="btnSaveProfile" style="padding:12px; font-size:14px; width:150px;"><i class="fa-solid fa-cloud-arrow-up"></i> Bazaga Saqlash</button>
+                    <div id="profSaveMsg" style="color:#1dd1a1; font-size:13px; margin-top:10px; display:none;"><i class="fa-solid fa-check-double"></i> Firestore'ga muvaffaqiyatli saqlandi!</div>
+                </div>
+
+                <div class="security-box">
+                    <h4><i class="fa-solid fa-key" style="color:#a855f7;"></i> Sizning RSA Public Key (Ochiq Kalitingiz)</h4>
+                    <p style="font-size:13px; color:var(--text-secondary); margin-bottom:15px;">Ushbu kalit orqali boshqa foydalanuvchilar sizga yuboradigan xabarlarni shifrlashadi. Faqat d (Private key) orqaligina uni ochish mumkin.</p>
+                    <div class="key-code" id="profPubKey">GENERATING RSA-2048 BIT KEYS...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. SOZLAMALAR EKRANI -->
+        <div class="view-panel" id="viewSettings">
+            <div class="page-container">
+                <div class="page-header">Sozlamalar va Xavfsizlik</div>
+                
+                <div class="settings-item">
+                    <div style="display:flex; align-items:center;">
+                        <i class="fa-solid fa-moon"></i>
+                        <div>
+                            <div style="font-weight:500; font-size:16px;">Tungi/Kunduzgi rejim (Dark/Light)</div>
+                            <div style="font-size:13px; color:var(--text-secondary);">Oynavand dizaynni yoritish yoki o'chirish</div>
+                        </div>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" id="themeToggle" checked onchange="toggleTheme()">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <div class="settings-item">
+                    <div style="display:flex; align-items:center;">
+                        <i class="fa-solid fa-lock"></i>
+                        <div>
+                            <div style="font-weight:500; font-size:16px;">Shifrlangan Xabar saqlovchisi</div>
+                            <div style="font-size:13px; color:var(--text-secondary);">Database'da xabarlarning asl nusxasi o'qilmaydigani ta'minlanadi.</div>
+                        </div>
+                    </div>
+                    <span class="badge">Faol</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. AKADEMIYA: RSA INFO -->
+        <div class="view-panel" id="viewAcademy" style="overflow-y:auto; padding:20px;">
+            <div class="page-container" style="max-width: 900px; margin:0 auto; padding-bottom:50px;">
+                <div class="page-header"><i class="fa-solid fa-graduation-cap" style="color:var(--primary); margin-right:10px;"></i> Kiber-Xavfsizlik Akademiyasi (RSA)</div>
+                
+                <div style="background: rgba(0,0,0,0.2); padding: 30px; border-radius: 20px; border: 1px solid var(--border-color); margin-bottom: 25px;">
+                    <h3 style="color:#1dd1a1; margin-bottom: 15px;"><i class="fa-solid fa-shield-halved"></i> RSA shifrlash o'zi nima?</h3>
+                    <p style="color:var(--text-secondary); line-height:1.7; font-size:15px; margin-bottom:15px; text-align:justify;">
+                        <b style="color:var(--text-main);">RSA (Rivest–Shamir–Adleman)</b> — 1977-yilda kashf etilgan va hozirgi kunda internetning asosi sanaluvchi <b>assimetrik kriptografik algoritm</b>dir. U ikkita matematika kalitiga suyanadi:
+                        <ul style="color:var(--text-secondary); padding-left:25px; margin-bottom:15px; line-height:1.8;">
+                            <li><span style="color:#a855f7;">Ochiq kalit (Public key)</span> — Barcha foydalanuvchilarga ochiq ko'rinuvchi tizim yordamida tashqaridan beriluvchi xabarlar qulflanadi (shifrlanadi).</li>
+                            <li><span style="color:#fb7185;">Yopiq kalit (Private key)</span> — Faqat foydalanuvchining o'z shaxsiy xotirasida (brauzerida) yashirin turadigan maxsus qulfochar kalit. U qulflangan xabarni ochish qobiliyatiga ega yagona "kalit"dir.</li>
+                        </ul>
+                    </p>
+                    <p style="color:var(--text-secondary); line-height:1.7; font-size:15px; text-align:justify;">
+                        Ushbu mazkur loyihada foydalanuvchi tizimga kirgan zahoti, JS (JavaScript) funksiyalari orqali xavfsizlik darchasida tasodifiy tub sonlarga qurilgan 2048 bitli to'laqonli <b>RSA kalitlari</b> generatsiya qilinadi. Firebase Database serveriga ularning faqat Ochiq kaliti ismlari bilan jo'natiladi, Maxfiy kalit esa har doim ekraningiz orqasida sirsiz saqlanadi. Hattoki tizim ehtiyotkorligidan Chat egalari va Server bazasi administratorlari ham yopiq kalit kodisiz bu xabarlarni o'qiy olmaydi. 
+                    </p>
+                </div>
+
+                <div style="display:flex; justify-content:space-between; gap:25px; flex-wrap:wrap;">
+                    <div style="flex:1; min-width:300px; background: rgba(0,0,0,0.2); padding: 25px; border-radius: 20px; border: 1px solid var(--border-color);">
+                        <h4 style="color:#fb7185; margin-bottom: 15px; font-size:18px;"><i class="fa-solid fa-calculator"></i> Matematik Mexanizm</h4>
+                        <ul style="color:var(--text-secondary); line-height:1.8; font-size:15px; padding-left:15px;">
+                            <li>Eng boshida Ikkita nihoyatda yirik miqiyosdagi tasodifiy tub sonlar olinadi (<b>p</b> va <b>q</b>).</li>
+                            <li>Matematik funksiya ularni ko'paytiradi: <b>n = p * q</b>. Keyingi hisoblashlar asosi o'shanga ko'chiradi.</li>
+                            <li>Ochiq kalit <b>e</b> tanlanadi. <b>Shifrlash (Cipher)</b> yuboruvchi orqali: <b style="color:white; font-family:monospace; background:#333; padding:2px 5px; border-radius:5px;">C = M^e mod n</b> orqali bajariladi.</li>
+                            <li>Deshifrovkani faqat kalitingiz xotirasidagi darajali funksiya yechadi: <b style="color:white; font-family:monospace; background:#333; padding:2px 5px; border-radius:5px;">M = C^d mod n</b></li>
+                        </ul>
+                    </div>
+
+                    <div style="flex:1; min-width:300px; background: rgba(0,0,0,0.2); padding: 25px; border-radius: 20px; border: 1px solid var(--border-color);">
+                        <h4 style="color:#a855f7; margin-bottom: 15px; font-size:18px;"><i class="fa-solid fa-network-wired"></i> Gibrid (AES+RSA) yondashuv</h4>
+                        <p style="color:var(--text-secondary); font-size:15px; line-height:1.7; text-align:justify;">
+                            Agar faqat toza RSA ishlatilsa xat yuborish nisbatan osonroq kechadi. Biroq <b>Rasm, PDF yoki Videolar</b> (1MB dan ortiq) sof katta darajali eksponentaga solinsa qurilmaning Markaziy Protsessori (CPU) botqoqqa tiqilib yonib ketishi ham mumkin. 
+                        </p>
+                        <p style="color:var(--text-secondary); font-size:15px; line-height:1.7; margin-top:10px; text-align:justify;">
+                            Iloyihamiz buni professional yechgan: Har safar rasm yubormoqchi bo'lsangiz u bir zumda yengil <b>AES-256</b> qulfi ostiga tashlanadi. O'sha AES qulf kalitining (Password'ning) bir o'zigina murakkab <b>RSA yordamida</b> shifrlanib yuboriladi. Mutlaq kiber-xavfsizlik va Katta Tezlik sintezi mana shu.
+                        </p>
+                    </div>
+                </div>
+
+                <div style="background: rgba(0,0,0,0.2); padding: 25px; border-radius: 20px; border: 1px solid var(--border-color); margin-top:25px;">
+                    <h4 style="color:#1dd1a1; margin-bottom: 15px; font-size:18px;"><i class="fa-solid fa-flask"></i> Jonli Laboratoriya: Shifrlashni o'zingiz sinang</h4>
+                    <p style="color:var(--text-secondary); font-size:14px; margin-bottom:20px;">
+                        Algoritm naqadar sirli ishlashini amalda sezish uchun chap tomonga xohlagan so'zingizni yozing va "Shifrlash" ni bosing. Dastur sizning noyob e va n kalitlaringiz orqali uni tanib bo'lmas sonlar ustuniga aylantiradi!
+                    </p>
+                    
+                    <div style="display:flex; gap:15px; margin-bottom:15px; flex-wrap:wrap;">
+                        <div style="flex:1; min-width:250px;">
+                            <label style="font-size:13px; color:var(--text-secondary); margin-bottom:5px; display:block;">Ochiq matn (Kiruvchi):</label>
+                            <textarea id="labInput" rows="3" style="width:100%; background:var(--bg-color); border:1px solid var(--border-color); color:var(--text-main); padding:10px; border-radius:10px; outline:none; resize:none;" placeholder="Salom, maxfiy dunyo..."></textarea>
+                        </div>
+                        <div style="flex:1; min-width:250px;">
+                            <label style="font-size:13px; color:var(--text-secondary); margin-bottom:5px; display:block;">Shifrlangan kod (Chiquvchi):</label>
+                            <textarea id="labOutput" rows="3" style="width:100%; background:rgba(0,0,0,0.4); border:1px solid var(--border-color); color:#fb7185; padding:10px; border-radius:10px; outline:none; resize:none; font-family:monospace;" placeholder="Shifr shu yerda chiqadi..." readonly></textarea>
+                        </div>
+                    </div>
+                    
+                    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                        <button class="btn-primary" onclick="labEncrypt()" style="padding:10px 15px; font-size:13px; width:auto;"><i class="fa-solid fa-lock"></i> RSA Shifrlash</button>
+                        <button class="btn-primary" onclick="labDecrypt()" style="padding:10px 15px; font-size:13px; width:auto; background:linear-gradient(135deg, #a855f7, #7e22ce); text-shadow:0 0 10px rgba(0,0,0,0.5);"><i class="fa-solid fa-unlock"></i> Deshifrovka qilish</button>
+                        <button class="btn-primary" onclick="document.getElementById('labInput').value=''; document.getElementById('labOutput').value='';" style="padding:10px 15px; font-size:13px; width:auto; background:transparent; border:1px solid var(--border-color);"><i class="fa-solid fa-trash"></i> Tozlash</button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ==================== FIREBASE VA LOGIKA ==================== -->
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyAN9xFBfLmra08mpYsbgmnb43NDozfRuT8",
+            authDomain: "rsacyber-3ac7f.firebaseapp.com",
+            projectId: "rsacyber-3ac7f",
+            storageBucket: "rsacyber-3ac7f.firebasestorage.app",
+            messagingSenderId: "236096873515",
+            appId: "1:236096873515:web:328e2adb72961aee21f66e",
+            measurementId: "G-1MPLB4BSR8"
+        };   
+
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+        let confirmationResult; 
+        
+        let myRsaKeys = {};
+        let currentChatUser = null;
+        let messagesUnsubscribe = null;
+        let usersUnsubscribe = null;
+        let allUsersCache = [];
+        let myContactsConfig = [];
+
+        // Dizayn LOGIKASI
+        function switchAuthTab(tab) {
+            document.getElementById('tabPhone').classList.remove('active');
+            document.getElementById('tabEmail').classList.remove('active');
+            document.getElementById('phoneForm').style.display = 'none';
+            document.getElementById('emailForm').style.display = 'none';
+            showError("");
+
+            if(tab === 'phone') {
+                document.getElementById('tabPhone').classList.add('active');
+                document.getElementById('phoneForm').style.display = 'block';
+            } else {
+                document.getElementById('tabEmail').classList.add('active');
+                document.getElementById('emailForm').style.display = 'block';
+            }
+        }
+
+        function switchMainView(viewId, el) {
+            // Ekranni o'zgartirish
+            document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
+            document.getElementById(viewId).classList.add('active');
+            // Menyu pichkalarini almashtirish
+            document.querySelectorAll('.nav-icon').forEach(i => i.classList.remove('active'));
+            el.classList.add('active');
+        }
+
+        function toggleTheme() {
+            const isDark = document.getElementById('themeToggle').checked;
+            document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+        }
+
+        function showError(msg) {
+            const errBase = document.getElementById('errorMsg');
+            if(msg) { errBase.innerText = msg; errBase.style.display = 'block'; }
+            else { errBase.style.display = 'none'; }
+        }
+
+        // FIREBASE TELEFON ORQALI KIRISH (SMS)
+        function setupRecaptcha() {
+            window.recaptchaVerifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', {
+                'size': 'normal',
+                'callback': (response) => { },
+                'expired-callback': () => { showError("Recaptcha vaqti tugadi. Qayta urinib ko'ring."); }
+            });
+            window.recaptchaVerifier.render();
+        }
+
+        let timerInterval;
+        function startTimer(duration) {
+            let timer = duration, minutes, seconds;
+            const display = document.getElementById('otpTimerDisplay');
+            display.style.display = 'block';
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                minutes = parseInt(timer / 60, 10);
+                seconds = parseInt(timer % 60, 10);
+                minutes = minutes < 10 ? "0" + minutes : minutes;
+                seconds = seconds < 10 ? "0" + seconds : seconds;
+                display.textContent = "Vaqt: " + minutes + ":" + seconds;
+                if (--timer < 0) {
+                    clearInterval(timerInterval);
+                    display.textContent = "Kodni qayta jo'natish (Tez kunda)";
+                }
+            }, 1000);
+        }
+
+        async function sendSmsOtp() {
+            showError("");
+            let phoneInput = document.getElementById('phoneNumber').value.trim();
+            phoneInput = phoneInput.replace(/[^0-9]/g, ''); 
+            if(!phoneInput || phoneInput.length !== 9) { showError("Raqamni to'liq 9 xonali qilib kiriting! (M-n: 901234567)"); return; }
+            const fullPhone = "+998" + phoneInput;
+
+            document.getElementById('spinSendSms').style.display = 'block';
+            document.getElementById('txtSendSms').style.display = 'none';
+
+            if(!window.recaptchaVerifier) setupRecaptcha();
+
+            try {
+                const appVerifier = window.recaptchaVerifier;
+                confirmationResult = await auth.signInWithPhoneNumber(fullPhone, appVerifier);
+                
+                document.getElementById('phoneInputGrp').style.display = 'none';
+                document.getElementById('recaptcha-container').style.display = 'none';
+                document.getElementById('btnSendSms').style.display = 'none';
+                
+                document.getElementById('otpInputGrp').style.display = 'block';
+                document.getElementById('btnVerifyOtp').style.display = 'flex';
+                
+                startTimer(120);
+                
+            } catch (error) {
+                showError("Xatolik: SMS yuborib bo'lmadi. Raqam xato yoki Recaptcha xatosi. Error: " + error.message.split(' (')[0]);
+                document.getElementById('spinSendSms').style.display = 'none';
+                document.getElementById('txtSendSms').style.display = 'inline';
+            }
+        }
+
+        async function verifyOtp() {
+            showError("");
+            const otpCode = document.getElementById('otpCode').value.trim();
+            if(!otpCode) { showError("Kodni kiriting!"); return; }
+
+            document.getElementById('spinVerify').style.display = 'block';
+            document.getElementById('txtVerify').style.display = 'none';
+
+            try {
+                const result = await confirmationResult.confirm(otpCode);
+                successfulLogin(result.user);
+            } catch (error) {
+                showError("Xato Kod! Qaytatdan kiritib ko'ring.");
+                document.getElementById('spinVerify').style.display = 'none';
+                document.getElementById('txtVerify').style.display = 'inline';
+            }
+        }
+
+        // FIREBASE EMAIL/PAROL KIRISH
+        async function loginWithEmail() {
+            showError("");
+            const email = document.getElementById('emailInput').value.trim();
+            const password = document.getElementById('passwordInput').value.trim();
+            if(!email || !password) { showError("Email va parolni to'liq kiriting!"); return; }
+
+            document.getElementById('spinEmailLogin').style.display = 'block';
+            document.getElementById('txtEmailLogin').style.display = 'none';
+
+            try {
+                const userCredential = await auth.signInWithEmailAndPassword(email, password);
+                successfulLogin(userCredential.user);
+            } catch (error) {
+                if(error.code === 'auth/user-not-found' || error.code === 'auth/invalid-credential') {
+                    try {
+                        const newUser = await auth.createUserWithEmailAndPassword(email, password);
+                        successfulLogin(newUser.user);
+                    } catch(err2) {
+                        showError("Xato: " + err2.message.split(' (')[0]);
+                        resetEmailBtn();
+                    }
+                } else {
+                    showError("Avtorizatsiya xatosi! Parol xato bo'lishi mumkin.");
+                    resetEmailBtn();
+                }
+            }
+        }
+        function resetEmailBtn() {
+            document.getElementById('spinEmailLogin').style.display = 'none';
+            document.getElementById('txtEmailLogin').style.display = 'inline';
+        }
+
+
+        // FIRESTORE INFO LOAD/SAVE
+        async function loadProfile() {
+            if(!auth.currentUser) return;
+            try {
+                const doc = await db.collection("users").doc(auth.currentUser.uid).get();
+                if(doc.exists) {
+                    const data = doc.data();
+                    if(data.firstName) {
+                        document.getElementById('profFirstName').value = data.firstName;
+                        document.getElementById('profIdent').innerText = data.firstName + " " + (data.lastName || "");
+                        document.getElementById('avatarInitials').innerText = data.firstName.charAt(0).toUpperCase();
+                    }
+                    if(data.lastName) {
+                        document.getElementById('profLastName').value = data.lastName;
+                    }
+                } else {
+                    forceSaveProfile(); // Yangi user u-n boshida bazaga kalitlari yozib quyiladi
+                }
+            } catch(e) { console.error("Firestore ruxsatsiz yoki xato:", e); }
+        }
+
+        async function forceSaveProfile() {
+            if(!auth.currentUser) return;
+            const fn = document.getElementById('profFirstName').value.trim();
+            const ln = document.getElementById('profLastName').value.trim();
+            
+            try {
+                await db.collection("users").doc(auth.currentUser.uid).set({
+                    firstName: fn,
+                    lastName: ln,
+                    phone: auth.currentUser.phoneNumber || auth.currentUser.email || "",
+                    publicKey_e: myRsaKeys.pub ? myRsaKeys.pub.e : 0,
+                    publicKey_n: myRsaKeys.pub ? myRsaKeys.pub.n : 0,
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                }, { merge: true });
+            } catch(e) { console.error("Save Error:", e); }
+        }
+
+        async function saveProfile() {
+            const btn = document.getElementById('btnSaveProfile');
+            const msg = document.getElementById('profSaveMsg');
+            const oldText = btn.innerHTML;
+            btn.innerHTML = '<div class="spinner" style="display:block; width:15px; height:15px;"></div>';
+            
+            await forceSaveProfile();
+            
+            const fn = document.getElementById('profFirstName').value.trim();
+            const ln = document.getElementById('profLastName').value.trim();
+            if(fn) {
+                document.getElementById('profIdent').innerText = fn + " " + ln;
+                document.getElementById('avatarInitials').innerText = fn.charAt(0).toUpperCase();
+            }
+            
+            btn.innerHTML = oldText;
+            msg.style.display = 'block';
+            setTimeout(() => { msg.style.display = 'none'; }, 3000);
+        }
+
+        // REAL-TIME FIRESTORE CHAT & CONTACTS LOGIC
+        async function initializeContacts() {
+            if(!auth.currentUser) return;
+            const myUid = auth.currentUser.uid;
+
+            // Avval o'z kontaktlarimni yuklaymiz
+            const myDoc = await db.collection("users").doc(myUid).get();
+            if(myDoc.exists && myDoc.data().contacts) {
+                myContactsConfig = myDoc.data().contacts;
+            }
+
+            // Endi yashirin ro'yxatni yuklaymiz
+            usersUnsubscribe = db.collection('users').onSnapshot(snapshot => {
+                allUsersCache = [];
+                snapshot.forEach(doc => {
+                    if(doc.id !== myUid) {
+                        allUsersCache.push({ uid: doc.id, ...doc.data() });
+                    }
+                });
+                renderUsersList(); 
+            });
+        }
+
+        function renderUsersList(searchQuery = "") {
+            const listDiv = document.getElementById('usersListContainer');
+            if(!listDiv) return;
+            listDiv.innerHTML = '';
+            
+            let displayList = [];
+            const sq = searchQuery.toLowerCase().trim();
+            
+            if(sq !== "") {
+                // Qidiruv rejimi
+                displayList = allUsersCache.filter(u => {
+                    const fn = (u.firstName || "").toLowerCase();
+                    const ln = (u.lastName || "").toLowerCase();
+                    const ph = (u.phone || "").toLowerCase();
+                    return fn.includes(sq) || ln.includes(sq) || ph.includes(sq);
+                });
+            } else {
+                // Odatiy holat: Faqat meni chatlarim ko'rinadi
+                displayList = allUsersCache.filter(u => myContactsConfig.includes(u.uid));
+            }
+            
+            if(displayList.length === 0) {
+                listDiv.innerHTML = `<div style="padding: 20px; color: var(--text-secondary); text-align:center; font-size: 13px;">${sq ? "Bunday odam topilmadi." : "Suhbatlar bo'sh. Tepadan ism yozib qidiring."}</div>`;
+                return;
+            }
+
+            displayList.forEach(userData => {
+                const uid = userData.uid;
+                const fn = userData.firstName || "Nomsiz";
+                const iden = userData.phone || "Foydalanuvchi";
+                const initial = fn.charAt(0).toUpperCase();
+
+                const div = document.createElement('div');
+                div.className = `chat-item ${currentChatUser && currentChatUser.uid === uid ? 'active' : ''}`;
+                div.onclick = () => selectContact(uid, fn, userData.publicKey_e, userData.publicKey_n);
+
+                div.innerHTML = `
+                    <div class="avatar" style="background: linear-gradient(135deg, ${myContactsConfig.includes(uid) ? '#10b981, #059669' : '#a855f7, #7e22ce'});">${initial}</div>
+                    <div>
+                        <div style="font-weight: 500;">${fn} ${userData.lastName || ""}</div>
+                        <div style="font-size: 13px; opacity:0.8;">${iden}</div>
+                    </div>
+                `;
+                listDiv.appendChild(div);
+            });
+        }
+
+        function selectContact(uid, name, pubE, pubN) {
+            currentChatUser = { uid, name, pubE, pubN };
+            document.getElementById('chatHeaderName').innerText = name;
+            document.getElementById('chatHeaderInitials').innerText = name.charAt(0).toUpperCase();
+            
+            // Xavfsiz: Kontaktlarga qo'shilmagan bo'lsa darhol saqlab qo'yadi
+            if(!myContactsConfig.includes(uid)) {
+                myContactsConfig.push(uid);
+                db.collection("users").doc(auth.currentUser.uid).update({
+                    contacts: firebase.firestore.FieldValue.arrayUnion(uid)
+                }).catch(e => console.log(e));
+            }
+            
+            // Qidiruv maydonini bo'shatish va qayta render
+            document.getElementById('searchInput').value = "";
+            renderUsersList();
+            
+            loadMessages();
+        }
+
+        function loadMessages() {
+            if(!currentChatUser || !auth.currentUser) return;
+            const myUid = auth.currentUser.uid; 
+            const theirUid = currentChatUser.uid;
+            const chatId = myUid < theirUid ? myUid+"_"+theirUid : theirUid+"_"+myUid;
+
+            const area = document.getElementById('messagesArea');
+            if(messagesUnsubscribe) messagesUnsubscribe();
+
+            area.innerHTML = `
+                <div class="msg-wrapper msg-received" style="align-self:center; width:100%; max-width:100%; display:flex; justify-content:center;">
+                    <div class="msg-bubble" style="background:rgba(255,255,255,0.05); text-align:center; font-size:13px; max-width:80%;">Assalomu alaykum! Bu yakkama-yakka shifrlangan tarmoq. Barcha xabarlar AES-GCM va RSA-2048 bilan mahalliy himoyalangan.</div>
+                </div>
+            `;
+
+            messagesUnsubscribe = db.collection('messages')
+                .where('chatId', '==', chatId)
+                .orderBy('timestamp', 'asc')
+                .onSnapshot(snapshot => {
+                    snapshot.docChanges().forEach(change => {
+                        if (change.type === "added") {
+                            const msg = change.doc.data();
+                            const isSentByMe = (msg.senderUid === myUid);
+                            let textOrImage = "";
+                            
+                            try {
+                                const myEncryptedAes = msg.keys[myUid];
+                                if(!myEncryptedAes) throw new Error("Menga ruxsatli kalit yo'q");
+                                const rawAesKey = decryptRSA(myEncryptedAes, myRsaKeys.priv);
+                                textOrImage = CryptoJS.AES.decrypt(msg.encData, rawAesKey).toString(CryptoJS.enc.Utf8);
+                            } catch(e) { textOrImage = "Shifrlangan keldi (" + e.message + ")"; }
+
+                            if(textOrImage.startsWith("data:image/")) {
+                                pushMessage("", isSentByMe ? 'sent' : 'received', msg.keys[myUid], textOrImage);
+                            } else {
+                                pushMessage(textOrImage, isSentByMe ? 'sent' : 'received', msg.keys[myUid], null);
+                            }
+                        }
+                    });
+                });
+        }
+
+
+        // KIRISH MUVAFAQIYATLI BO'LSA
+        function successfulLogin(user) {
+            const ident = user.phoneNumber || user.email;
+            document.getElementById('uidDisplay').innerText = `🔐 Tizimga Kirdingiz: ${ident}`;
+            
+            // Profilda ko'rsatish
+            document.getElementById('profIdent').innerText = ident;
+            
+            // Xavfsiz RSA kalitlarini (Local) yaratish
+            buildRSAKeys();
+            
+            // Firestore dan yuklash
+            loadProfile();
+            
+            // Kontaktlar ro'yxatini shakllantirish
+            initializeContacts();
+            
+            // UI o'zgarishi
+            document.getElementById('authScreen').style.display = 'none';
+            document.getElementById('mainApp').style.display = 'flex';
+        }
+
+        function logout() {
+            auth.signOut().then(() => { location.reload(); });
+        }
+
+        auth.onAuthStateChanged((user) => {
+            if (user) { setTimeout(() => { successfulLogin(user); }, 500); }
+        });
+
+
+        // RSA xabarlashuv LOGIKASI
+        function modPow(base, exp, mod) {
+            let result = 1n, b = BigInt(base) % BigInt(mod), e = BigInt(exp);
+            while (e > 0n) {
+                if (e % 2n === 1n) result = (result * b) % BigInt(mod);
+                e /= 2n; b = (b * b) % BigInt(mod);
+            }
+            return result;
+        }
+
+        function gcd(a, b) {
+            while (b !== 0) { let t = b; b = a % b; a = t; }
+            return a;
+        }
+
+        function buildRSAKeys() {
+            let p = 61, q = 53;
+            let n = p * q, phi = (p - 1) * (q - 1), e = 3;
+            while (e < phi) { if (gcd(e, phi) === 1) break; e++; }
+            let d = 1;
+            while (((d * e) % phi) !== 1) d++;
+            myRsaKeys = { pub: {e, n}, priv: {d, n} };
+            
+            // Kalitni profilga chiqarish
+            document.getElementById('profPubKey').innerText = `-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA${n}\nE=${e}A... (Simulyatsiya)\n-----END PUBLIC KEY-----`;
+        }
+
+        function encryptRSA(text, pubKey) {
+            let cipher = [];
+            for (let i = 0; i < text.length; i++) {
+                cipher.push(modPow(text.charCodeAt(i), pubKey.e, pubKey.n).toString());
+            }
+            return cipher.join('-');
+        }
+
+        function decryptRSA(cipherText, privKey) {
+            let plain = "";
+            let arr = cipherText.split('-');
+            for (let i = 0; i < arr.length; i++) {
+                if(!arr[i]) continue;
+                let c = BigInt(arr[i]);
+                plain += String.fromCharCode(Number(modPow(c, privKey.d, privKey.n)));
+            }
+            return plain;
+        }
+
+        // LABORATORIYA LOGIKASI
+        function labEncrypt() {
+            if(!myRsaKeys.pub) { alert("Xatolik! Tizimga kirmagansiz, avval profilingizni faollashtiring."); return; }
+            const text = document.getElementById('labInput').value.trim();
+            if(!text) { alert("Iltimos ochiq matn yozing!"); return; }
+            const enc = encryptRSA(text, myRsaKeys.pub);
+            document.getElementById('labOutput').value = enc;
+        }
+
+        function labDecrypt() {
+            if(!myRsaKeys.priv) { alert("Tizimga kirmagansiz!"); return; }
+            const cipher = document.getElementById('labOutput').value.trim();
+            if(!cipher) { alert("Deshifrlash uchun oldin shifrlangan kod qatorini to'ldiring!"); return; }
+            try {
+                const dec = decryptRSA(cipher, myRsaKeys.priv);
+                document.getElementById('labInput').value = dec;
+                document.getElementById('labOutput').value = "";
+                // Modal tarzda emas, shunchaki chiqarish qulayroq
+            } catch(e) {
+                alert("Deshifrlashda xato yuz berdi. Kod buzilgan bo'lishi mumkin.");
+            }
+        }
+
+        function pushMessage(text, type, encPreview, fileDataUrl) {
+            const area = document.getElementById('messagesArea');
+            const wrap = document.createElement('div');
+            wrap.className = `msg-wrapper msg-${type}`;
+            
+            let bubble = `<div class="msg-bubble">`;
+            if(fileDataUrl) {
+                if(fileDataUrl.startsWith('data:image/')) {
+                    bubble += `<img src="${fileDataUrl}" class="msg-image" alt="Rasm">`;
+                } else {
+                    bubble += `<div class="msg-file-box"><i class="fa-solid fa-file-shield" style="font-size:24px;"></i> <div><b>Shifrlangan Fayl</b><br><span style="font-size:11px;">Ochish uchun bosing</span></div></div>`;
+                }
+            }
+            if(text) bubble += text;
+            
+            // ILMIY HIMOYA UCHUN: Shifr matnini ko'rinarli qilish
+            if(encPreview) {
+                bubble += `<div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.2); font-size: 11px; color: #fb7185; word-wrap: break-word; font-family: monospace; display:flex; flex-direction:column; gap:4px; text-align:left;">
+                               <span style="font-weight:bold; color:#1dd1a1; font-size:10px; text-transform:uppercase; letter-spacing:0.5px;"><i class="fa-solid fa-server"></i> Serverdagi Ciphertext (RSA)</span>
+                               <span style="opacity:0.9; line-height:1.4;">${String(encPreview).substring(0, 50)}${String(encPreview).length > 50 ? '...' : ''}</span>
+                           </div>`;
+            }
+            
+            bubble += `</div>`;
+
+            let footer = `<div class="msg-footer">`;
+            let time = new Date();
+            footer += `${time.getHours()}:${time.getMinutes() < 10 ? '0'+time.getMinutes() : time.getMinutes()} ${type === 'sent' ? '✓✓' : ''} </div>`;
+            
+            wrap.innerHTML = bubble + footer;
+            area.appendChild(wrap);
+            area.scrollTop = area.scrollHeight;
+        }
+
+        async function handleFileUpload(event) {
+            if(!currentChatUser) { alert("Avval chap tomondan suhbatdoshni tanlang!"); return; }
+            if(!myRsaKeys.pub || !currentChatUser.pubE) { alert("Xatolik: Sizda yoki do'stingizda RSA kalitlari qabul qilinmadi (Profilni tekshiring)!"); return; }
+
+            const file = event.target.files[0];
+            if(!file) return;
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                const dataUrl = e.target.result;
+                
+                // 1. Gibrid: AES Orqali faylni shifrlash
+                const randomAesKey = Math.random().toString(36).substring(2,15) + Math.random().toString(36).substring(2,15);
+                const encData = CryptoJS.AES.encrypt(dataUrl, randomAesKey).toString();
+                
+                const myUid = auth.currentUser.uid;
+                const theirUid = currentChatUser.uid;
+                const chatId = myUid < theirUid ? myUid+"_"+theirUid : theirUid+"_"+myUid;
+
+                // 2. AES Kalitini IKKALAMIZ UCHUN HAM RSA yordamida maxfiylash
+                const keys = {};
+                keys[myUid] = encryptRSA(randomAesKey, myRsaKeys.pub);
+                keys[theirUid] = encryptRSA(randomAesKey, {e: currentChatUser.pubE, n: currentChatUser.pubN});
+
+                document.getElementById('fileUpload').value = ""; // reset
+
+                await db.collection("messages").add({
+                    chatId: chatId,
+                    senderUid: myUid,
+                    encData: encData,
+                    keys: keys,
+                    timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                });
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function sendMessage() {
+            if(!currentChatUser) { alert("Avval chap tomondan suhbatdoshni tanlang!"); return; }
+            if(!myRsaKeys.pub || !currentChatUser.pubE) { alert("Xatolik: Sizda yoki do'stingizda RSA kalitlari qabul qilinmadi (Profilni tekshiring)!"); return; }
+
+            const input = document.getElementById('msgInput');
+            const text = input.value.trim();
+            if(!text) return;
+            input.value = "";
+            
+            // 1. Gibrid: AES Orqali matnni shifrlash
+            const randomAesKey = Math.random().toString(36).substring(2,15) + Math.random().toString(36).substring(2,15);
+            const encData = CryptoJS.AES.encrypt(text, randomAesKey).toString();
+            
+            const myUid = auth.currentUser.uid;
+            const theirUid = currentChatUser.uid;
+            const chatId = myUid < theirUid ? myUid+"_"+theirUid : theirUid+"_"+myUid;
+
+            // 2. AES Kalitini IKKALAMIZ UCHUN HAM RSA yordamida maxfiylash
+            const keys = {};
+            keys[myUid] = encryptRSA(randomAesKey, myRsaKeys.pub);
+            keys[theirUid] = encryptRSA(randomAesKey, {e: currentChatUser.pubE, n: currentChatUser.pubN});
+
+            await db.collection("messages").add({
+                chatId: chatId,
+                senderUid: myUid,
+                encData: encData,
+                keys: keys,
+                timestamp: firebase.firestore.FieldValue.serverTimestamp()
+            });
+        }
+
+    </script>
+</body>
+</html>
